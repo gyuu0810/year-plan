@@ -16,7 +16,7 @@ p{margin:4px 0;color:var(--mute);font-size:.9rem}
 .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px 16px;box-shadow:0 4px 16px rgba(74,120,170,.07)}
 .tabs{display:flex;gap:6px;margin-bottom:8px}
 button,input{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
-button{cursor:pointer;min-width:44px}
+button{cursor:pointer;min-width:44px;white-space:nowrap;padding:0 12px}
 .tabs button{flex:1}
 button.on,button.go{background:var(--acc);color:var(--on);border-color:var(--acc)}
 label.t{display:flex;gap:12px;align-items:center;min-height:48px;border-bottom:1px solid var(--line)}
@@ -31,21 +31,26 @@ progress{width:100%;height:10px;accent-color:var(--acc)}
 .field input{color:var(--ink);font-size:1rem}
 #newM,#newT,.topic input:not([type=checkbox]){flex:1;width:100%;min-width:0;padding:0 10px}
 .topic input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--acc)}
+select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.habit{padding:6px 0;border-bottom:1px solid var(--line)}
+.habit>input{width:100%;padding:0 10px}
+@media(min-width:900px){main{max-width:1000px;padding-top:40px}#app{columns:2;column-gap:24px}section{break-inside:avoid}section h2{margin-top:12px}}
 </style>
 <main>
 <h1>年度計畫</h1>
 <p>一步一步完成今年的目標</p>
 <p id="status" role="status">讀取中…</p>
 <div id="app" hidden>
-<h2>這週運動與本月生活</h2><div class="box" id="counts"></div>
-<h2>我的十天主題</h2><div class="box" id="now" style="margin-bottom:8px"></div><div class="box"><p id="tCount"></p><details><summary style="min-height:44px;padding-top:8px;cursor:pointer">展開／收合所有主題</summary><div id="all"></div><div class="row"><input id="newT" placeholder="新增一個主題" aria-label="新主題"><button class="go" id="addT">新增</button></div></details></div><h2>Q1–Q4 必須完成的事</h2><div class="tabs" id="tabs"></div><div class="box"><div id="tasks"></div><div class="row topic"><input id="newM" placeholder="新增必做的事" aria-label="新增必做的事"><button class="go" id="addM">新增</button></div></div>
-<h2>體重紀錄（選填）</h2>
+<section><h2>本週／本月打卡事項</h2><div class="box"><div id="counts"></div><div class="habit"><input id="hName" placeholder="新增習慣，例如喝水" aria-label="新習慣名稱"><div class="row"><select id="hPer" aria-label="週或月"><option value="w">每週</option><option value="m">每月</option></select><input id="hGoal" type="number" inputmode="numeric" min="1" placeholder="幾次" aria-label="目標次數"><button class="go" id="addH">新增</button></div></div></div>
+</section><section><h2>我的十天主題</h2><div class="box" id="now" style="margin-bottom:8px"></div><div class="box"><p id="tCount"></p><details><summary style="min-height:44px;padding-top:8px;cursor:pointer">展開／收合所有主題</summary><div id="all"></div><div class="row"><input id="newT" placeholder="新增一個主題" aria-label="新主題"><button class="go" id="addT">新增</button></div></details></div></section><section><h2>Q1–Q4 必須完成的事</h2><div class="tabs" id="tabs"></div><div class="box"><div id="tasks"></div><div class="row topic"><input id="newM" placeholder="新增必做的事" aria-label="新增必做的事"><button class="go" id="addM">新增</button></div></div>
+</section><section><h2>體重紀錄（選填）</h2>
 <div class="box"><div class="row"><input id="goal" type="number" inputmode="decimal" step="0.1" placeholder="目標公斤（選填）" aria-label="目標體重"></div><div class="row"><input id="kg" type="number" inputmode="decimal" step="0.1" placeholder="今天幾公斤" aria-label="今天體重"><button class="go" id="addKg">記錄</button></div><p id="kgInfo"></p><p id="kgList"></p><button id="undo">刪除最後一筆</button></div>
-<h2>存錢</h2><div id="money"></div>
+</section><section><h2>存錢</h2><div id="money"></div>
+</section>
 </div>
 </main>
 <script>
-const C=[["s","肌力訓練",3,"w"],["c","有氧／快走",2,"w"],["b","讀書",1,"m"],["f","親友相聚",2,"m"]];
+const C=[["s","運動",3,"w"],["b","讀書",1,"m"]];
 const $=id=>document.getElementById(id);
 let S={done:{},counts:{},kg:[],money:{}},ref=null,busy=false,dirty=false,q=Math.floor(new Date().getMonth()/3);
 const el=(t,o={},...k)=>{const e=Object.assign(document.createElement(t),o);e.append(...k);return e};
@@ -58,10 +63,14 @@ async function flush(){
  catch(e){busy=false;dirty=true;$("status").textContent="雲端儲存失敗，下次操作時會再試"}
  keep()}
 function save(){dirty=!!ref;keep();if(!ref)$("status").textContent="已存在這台裝置";flush()}
-function counts(){$("counts").replaceChildren(...C.map(([k,n,goal,p])=>{
- const key=k+period(p),v=S.counts[key]||0;
- const b=(t,d)=>el("button",{textContent:t,ariaLabel:n+t,onclick(){S.counts[key]=Math.max(0,v+d);save();counts()}});
- return el("div",{className:"row"},el("span",{textContent:(p=="w"?"本週":"本月")+n+" "+v+"／"+goal+(v>=goal?" ✓":"")}),b("−",-1),b("＋",1))}))}
+function counts(){
+ if(!S.habits)S.habits=C.map(([id,n,goal,p])=>({id,n,goal,p}));
+ $("counts").replaceChildren(...S.habits.map(h=>{
+  const key=h.id+period(h.p),v=S.counts[key]||0;
+  const name=el("input",{value:h.n,ariaLabel:"習慣名稱",oninput(){h.n=name.value;save()},onchange(){if(!name.value.trim()){S.habits.splice(S.habits.indexOf(h),1);save();counts()}}});
+  const b=(t,x)=>el("button",{textContent:t,ariaLabel:h.n+t,onclick(){S.counts[key]=Math.max(0,v+x);save();counts()}});
+  return el("div",{className:"habit"},name,el("div",{className:"row"},el("span",{textContent:(h.p=="w"?"本週 ":"本月 ")+v+"／"+h.goal+(v>=h.goal?" ✓":"")}),b("−",-1),b("＋",1)))}))}
+$("addH").onclick=()=>{const n=$("hName").value.trim(),goal=Math.floor(+$("hGoal").value)||1;if(!n)return;S.habits.push({id:"h"+Date.now(),n,goal:Math.max(1,goal),p:$("hPer").value});$("hName").value=$("hGoal").value="";save();counts()};
 function tasks(){
  if(!S.must)S.must=[[],[],[],[]];
  $("tabs").replaceChildren(...S.must.map((_,i)=>el("button",{textContent:"Q"+(i+1),className:i==q?"on":"",onclick(){q=i;tasks()}})));
