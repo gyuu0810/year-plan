@@ -35,11 +35,16 @@ select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);b
 .habit{padding:6px 0;border-bottom:1px solid var(--line)}
 .habit>input{width:100%;padding:0 10px}
 @media(min-width:900px){main{max-width:1000px;padding-top:40px}#app{columns:2;column-gap:24px}section{break-inside:avoid}section h2{margin-top:12px}}
+#sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+#sum:empty{display:none}
+#sum strong{font-size:1.5rem;color:var(--acc)}
+#sum progress{display:block}
 </style>
 <main>
 <h1>年度計畫</h1>
 <p>一步一步完成今年的目標</p>
 <p id="status" role="status">讀取中…</p>
+<div id="sum"></div>
 <div id="app" hidden>
 <section><h2>本週／本月打卡事項</h2><div class="box"><div id="counts"></div><div class="habit"><input id="hName" placeholder="新增習慣，例如喝水" aria-label="新習慣名稱"><div class="row"><select id="hPer" aria-label="週或月"><option value="w">每週</option><option value="m">每月</option></select><input id="hGoal" type="number" inputmode="numeric" min="1" placeholder="幾次" aria-label="目標次數"><button class="go" id="addH">新增</button></div></div></div>
 </section><section><h2>我的十天主題</h2><div class="box" id="now" style="margin-bottom:8px"></div><div class="box"><p id="tCount"></p><details><summary style="min-height:44px;padding-top:8px;cursor:pointer">展開／收合所有主題</summary><div id="all"></div><div class="row"><input id="newT" placeholder="新增一個主題" aria-label="新主題"><button class="go" id="addT">新增</button></div></details></div></section><section><h2>Q1–Q4 必須完成的事</h2><div class="tabs" id="tabs"></div><div class="box"><div id="tasks"></div><div class="row topic"><input id="newM" placeholder="新增必做的事" aria-label="新增必做的事"><button class="go" id="addM">新增</button></div></div>
@@ -62,7 +67,10 @@ async function flush(){
  try{while(dirty){dirty=false;$("status").textContent="儲存中…";await ref.set(JSON.parse(JSON.stringify(S)))}busy=false;$("status").textContent="已儲存 ✓"}
  catch(e){busy=false;dirty=true;$("status").textContent="雲端儲存失敗，下次操作時會再試"}
  keep()}
-function save(){dirty=!!ref;keep();if(!ref)$("status").textContent="已存在這台裝置";flush()}
+function summary(){
+ const now=Math.floor(new Date().getMonth()/3),h=S.habits||[],m=(S.must||[])[now]||[],t=S.topics||[];
+ $("sum").replaceChildren(...[["打卡達標",h.filter(x=>(S.counts[x.id+period(x.p)]||0)>=x.goal).length,h.length],["Q"+(now+1)+" 必做",m.filter(x=>x.ok).length,m.length],["主題完成",t.filter(x=>x.ok).length,t.length]].map(([n,a,b])=>el("div",{className:"box"},el("p",{textContent:n}),el("strong",{textContent:a+"／"+b}),el("progress",{max:b||1,value:a}))))}
+function save(){summary();dirty=!!ref;keep();if(!ref)$("status").textContent="已存在這台裝置";flush()}
 function counts(){
  if(!S.habits)S.habits=C.map(([id,n,goal,p])=>({id,n,goal,p}));
  $("counts").replaceChildren(...S.habits.map(h=>{
@@ -111,7 +119,7 @@ function money(){$("money").replaceChildren(...[["jp","存錢目標 1"],["br","�
  upd();return el("div",{className:"box",style:"margin-bottom:8px;padding-block:10px"},el("strong",{textContent:n}),el("div",{className:"row"},f("goal","預算"),f("have","已存"),f("mo","剩幾個月")),bar,info)}))}
 $("addKg").onclick=()=>{const v=+$("kg").value;if(!(v>25&&v<200)){$("kgInfo").textContent="請輸入正確的公斤數";return}const d=day(new Date());S.kg=S.kg.filter(x=>x.d!=d).concat({d,v}).slice(-400);$("kg").value="";save();weight()};
 $("undo").onclick=()=>{S.kg.pop();save();weight()};
-function show(msg){$("status").textContent=msg;$("app").hidden=false;counts();themes();tasks();weight();money()}
+function show(msg){$("status").textContent=msg;$("app").hidden=false;counts();themes();tasks();weight();money();summary()}
 function local(){try{Object.assign(S,JSON.parse(localStorage.getItem("p27-public"))||{})}catch(e){}}
 (async()=>{
  const wait=new Promise((_,no)=>setTimeout(()=>no(),10000));
